@@ -7,12 +7,26 @@
  function invalidate(){preview=null;$('schedule-preview').hidden=true}
  function selectedStudents(){return [...$('schedule-students').querySelectorAll('input:checked')].map(x=>x.value)}
  function defaultDue(r){if(!r.manualDue&&r.openDate.value){r.dueDate.value=day(r.openDate.value,6);r.dueTime.value='23:59'}}
+ function updateScheduleAssignmentLabels(){
+  const ids=selectedStudents();
+  for(const row of rows){
+   for(const option of row.exercise.options){
+    const status=assignmentLabel(option.value,ids);
+    option.textContent=option.dataset.title+(status?' · '+status:'');
+   }
+  }
+ }
  function fillExercises(r){r.exercise.replaceChildren();const course=$('schedule-course').value;
   const exercises=exercisesForCourse(options.exercises,course).sort((a,b)=>a.title.localeCompare(b.title,'zh-Hans',{numeric:true}));
   for(const [label,items] of holidayExerciseGroups(exercises,course)){
    const target=label?document.createElement('optgroup'):r.exercise;
    if(label){target.label=label;r.exercise.append(target);}
-   items.forEach(e=>addOption(target,JSON.stringify({asset_id:e.asset_id,exercise_id:e.exercise_id}),e.title));
+   for(const exercise of items){
+    const key=JSON.stringify({asset_id:exercise.asset_id,exercise_id:exercise.exercise_id});
+    const status=assignmentLabel(key,selectedStudents());
+    addOption(target,key,exercise.title+(status?' · '+status:''));
+    target.lastElementChild.dataset.title=exercise.title;
+   }
   }
   r.exercise.selectedIndex=-1;
  }
@@ -54,7 +68,9 @@
   options.courses.forEach(c=>addOption($('schedule-course'),c.id,c.title));$('schedule-first').value=local(new Date()).slice(0,10);courseChanged();
   try{const p=JSON.parse(sessionStorage.getItem(key)||'null');if(p&&p.owner===owner())pending=p.body}catch{}
   $('schedule-add').onclick=addRow;$('schedule-arrange').onclick=arrange;$('schedule-first').onchange=arrange;$('schedule-course').onchange=courseChanged;
-  $('schedule-select-all').onclick=()=>{if(pending)return;const inputs=[...$('schedule-students').querySelectorAll('input')],v=!inputs.every(i=>i.checked);inputs.forEach(i=>i.checked=v);invalidate()};
+  $('schedule-select-all').onclick=()=>{if(pending)return;const inputs=[...$('schedule-students').querySelectorAll('input')],v=!inputs.every(i=>i.checked);inputs.forEach(i=>i.checked=v);updateScheduleAssignmentLabels();invalidate()};
+  window.addEventListener('zx-assignment-history',updateScheduleAssignmentLabels);
+  $('schedule-students').addEventListener('change',updateScheduleAssignmentLabels);
   $('schedule-form').addEventListener('input',invalidate);$('schedule-form').addEventListener('change',invalidate);
   $('schedule-preview-button').onclick=()=>action(async()=>{if(pending)return;preview=body();renderPreview(preview)});
   $('schedule-confirm').onclick=()=>action(send);$('schedule-check').onclick=()=>action(()=>checkResult());$('schedule-discard').onclick=()=>action(()=>checkResult(true));

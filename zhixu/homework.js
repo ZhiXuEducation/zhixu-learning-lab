@@ -27,6 +27,23 @@ async function call(op,body={}){
 async function busy(fn){if(working)return;working=true;document.querySelectorAll('button,input,select').forEach(e=>e.disabled=true);try{await fn()}catch(e){$('status').textContent=e.message}finally{working=false;document.querySelectorAll('button,input,select').forEach(e=>e.disabled=false)}}
 function addOption(select,value,text){const o=document.createElement('option');o.value=value;o.textContent=text;select.append(o)}
 function check(container,value,text){const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.value=value;l.append(i,document.createTextNode(text));container.append(l)}
+let assignedStudentsByExercise=new Map(),assignmentHistoryReady=false;
+function assignmentLabel(exerciseKey,studentIds){
+ if(!assignmentHistoryReady)return '';
+ const assigned=assignedStudentsByExercise.get(exerciseKey);
+ if(!studentIds.length)return assigned?.size?'已布置给 '+assigned.size+' 人':'';
+ const count=studentIds.filter(id=>assigned?.has(id)).length;
+ if(!count)return '未布置';
+ return count===studentIds.length?'已布置（'+count+'/'+studentIds.length+' 人）':'部分已布置（'+count+'/'+studentIds.length+' 人）';
+}
+function updateAssignmentLabels(){
+ const selected=[...$('student-options').querySelectorAll('input:checked')].map(input=>input.value);
+ for(const label of $('exercise-options').querySelectorAll('[data-assignment-key]')){
+  const status=assignmentLabel(label.dataset.assignmentKey,selected);
+  label.textContent=status?' · '+status:'';
+ }
+ window.dispatchEvent(new Event('zx-assignment-history'));
+}
 function renderOptions(){
  const course=$('course').value;$('student-options').replaceChildren();$('exercise-options').replaceChildren();
  options.students.filter(s=>course==='essay-training'||s.courses.includes(course)).forEach(s=>check($('student-options'),s.id,`${s.number}号 ${s.name}`));
@@ -37,8 +54,14 @@ function renderOptions(){
    const group=document.createElement('fieldset'),legend=document.createElement('legend');
    legend.textContent=label;group.append(legend);target.append(group);target=group;
   }
-  exercises.forEach(e=>check(target,JSON.stringify({asset_id:e.asset_id,exercise_id:e.exercise_id}),e.title));
+  for(const exercise of exercises){
+   const key=JSON.stringify({asset_id:exercise.asset_id,exercise_id:exercise.exercise_id});
+   check(target,key,exercise.title);
+   const marker=document.createElement('small');marker.className='assignment-marker';marker.dataset.assignmentKey=key;
+   target.lastElementChild.append(marker);
+  }
  }
+ updateAssignmentLabels();
 }
 function prepareReassignment(record){
  const exercise=options.exercises.find(item=>item.asset_id===record.asset_id&&item.exercise_id===record.exercise_id);
@@ -52,6 +75,7 @@ function prepareReassignment(record){
   const item=JSON.parse(input.value);
   input.checked=item.asset_id===record.asset_id&&item.exercise_id===record.exercise_id;
  }
+ updateAssignmentLabels();
  $('title').value='重练 · '+record.title.replace(/^重练 · /,'').slice(0,95);
  resetPublishDates();
  $('title').focus();
@@ -79,10 +103,25 @@ function render(){
  tr.append(action);$('rows').append(tr)}
  if(!list.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=isAdmin?5:4;td.textContent='暂无符合条件的功课。';tr.append(td);$('rows').append(tr)}
 }
-async function reload(){records=await call('homework-list');render()}
+async function reload(){
+ records=await call('homework-list');
+ if(isAdmin){
+  assignedStudentsByExercise=new Map();
+  for(const record of records){
+   const key=JSON.stringify({asset_id:record.asset_id,exercise_id:record.exercise_id});
+   let students=assignedStudentsByExercise.get(key);
+   if(!students){students=new Set();assignedStudentsByExercise.set(key,students);}
+   students.add(record.student_id);
+  }
+  assignmentHistoryReady=true;
+  updateAssignmentLabels();
+ }
+ render();
+}
 $('filter-view').onchange=()=>{if($('filter-view').value==='active')$('filter-month').value='';render()};$('filter-month').onchange=render;$('all-months').onclick=()=>{$('filter-month').value='';render()};
 $('course').onchange=renderOptions;$('filter-student').onchange=render;$('filter-status').onchange=render;
-$('select-all').onclick=()=>{const inputs=[...$('student-options').querySelectorAll('input')],checked=!inputs.every(i=>i.checked);inputs.forEach(i=>i.checked=checked)};
+$('student-options').addEventListener('change',updateAssignmentLabels);
+$('select-all').onclick=()=>{const inputs=[...$('student-options').querySelectorAll('input')],checked=!inputs.every(i=>i.checked);inputs.forEach(i=>i.checked=checked);updateAssignmentLabels();};
 $('reload').onclick=()=>busy(async()=>{await reload();$('status').textContent='已更新完成情况。'});
 $('publish-form').onsubmit=e=>{e.preventDefault();busy(async()=>{
  const student_ids=[...$('student-options').querySelectorAll('input:checked')].map(i=>i.value),exercises=[...$('exercise-options').querySelectorAll('input:checked')].map(i=>JSON.parse(i.value));
