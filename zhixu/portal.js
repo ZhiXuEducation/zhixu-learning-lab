@@ -210,7 +210,7 @@ function showHoliday(period=null,track=null,updateUrl=true){
    },expiry);
   }
  }else if(!track){
-  holidayTracks.forEach(item=>card(item.title,'进入专区',()=>showHoliday(period,item)));
+  holidayTracksFor(period).forEach(item=>card(item.title,'进入专区',()=>showHoliday(period,item)));
  }else if(period.assets[track.id]){
   card(track.unit,'进入练习',()=>openCourse(period.assets[track.id]));
  }else{
@@ -258,7 +258,7 @@ async function showWorkspace(){
  holidayPeriod=null;holidayTrack=null;lessonReturnView='workspace';
  const requestedHoliday=query.get('holiday');
  const period=holidayCatalog.find(item=>item.id===requestedHoliday&&mayEnterHoliday(item));
- const track=period?holidayTracks.find(item=>item.id===query.get('track')):null;
+ const track=period?holidayTracksFor(period).find(item=>item.id===query.get('track')):null;
  const legacyTrack=hasHoliday&&!requestedHoliday&&mayEnterHoliday(holidayCatalog[0])?holidayTracks.find(item=>asset&&holidayCatalog[0].assets[item.id]===asset):null;
  if(hasHoliday&&(holidayOnly||requestedHoliday||legacyTrack)){
   showHoliday(period|| (legacyTrack?holidayCatalog[0]:null),track||legacyTrack,false);
