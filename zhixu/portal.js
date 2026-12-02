@@ -140,7 +140,7 @@ function showHomeworkRetry(batchId,assetId,exerciseId){
 async function openCourse(assetId,exerciseId=null,homeworkId=null){
  if(openingCourse)return;openingCourse=true;
  lessonReturnView=$('holiday').hidden?'workspace':'holiday';
- $('close-lesson').textContent=lessonReturnView==='holiday'?(holidayTrack?'← 返回'+holidayTrack.title:'← 返回假期班训练'):'← 返回课程列表';
+ $('close-lesson').textContent=lessonReturnView==='holiday'?(holidayPeriod?'← 返回'+holidayPeriod.title:'← 返回假期班训练'):'← 返回课程列表';
  $('homework-retry').hidden=true;showLoading('正在打开课程…');message('');
  try{
  if(homeworkId){
@@ -210,7 +210,10 @@ function showHoliday(period=null,track=null,updateUrl=true){
    },expiry);
   }
  }else if(!track){
-  holidayTracksFor(period).forEach(item=>card(item.title,'进入专区',()=>showHoliday(period,item)));
+  for(const item of holidayTracksFor(period)){
+   const asset=period.assets[item.id];
+   card(item.title,asset?'进入练习':'进入专区',asset?()=>openCourse(asset):()=>showHoliday(period,item),asset&&item.unit!==item.title?item.unit:null);
+  }
  }else if(period.assets[track.id]){
   card(track.unit,'进入练习',()=>openCourse(period.assets[track.id]));
  }else{
@@ -254,16 +257,17 @@ async function showWorkspace(){
  if(!allCourses.length)$('courses').textContent='暂未获授权课程，请联系老师。';
  if(me.role==='admin'){students=await request('list');renderStudents();resetEditor();renderHolidayAdmin();await loadTeacherDashboard();}
  message('');
- const query=new URLSearchParams(location.search),asset=query.get('course'),exercise=query.get('exercise');
+ const query=new URLSearchParams(location.search),exercise=query.get('exercise');
  holidayPeriod=null;holidayTrack=null;lessonReturnView='workspace';
  const requestedHoliday=query.get('holiday');
  const period=holidayCatalog.find(item=>item.id===requestedHoliday&&mayEnterHoliday(item));
  const track=period?holidayTracksFor(period).find(item=>item.id===query.get('track')):null;
+ const asset=query.get('course')||(track&&period.assets[track.id])||null;
  const legacyTrack=hasHoliday&&!requestedHoliday&&mayEnterHoliday(holidayCatalog[0])?holidayTracks.find(item=>asset&&holidayCatalog[0].assets[item.id]===asset):null;
  if(hasHoliday&&(holidayOnly||requestedHoliday||legacyTrack)){
-  showHoliday(period|| (legacyTrack?holidayCatalog[0]:null),track||legacyTrack,false);
+  showHoliday(period||(legacyTrack?holidayCatalog[0]:null),asset?null:track,false);
  }else showView('workspace');
- if(asset&&(!requestedHoliday||period&&track&&period.assets[track.id]===asset)){
+ if(asset&&(!requestedHoliday||period&&(track?period.assets[track.id]===asset:Object.values(period.assets).includes(asset)))){
   try{await openCourse(asset,exercise,query.get('homework'));}catch(e){message(e.message,true);}
  }else if(requestedHoliday&&requestedHoliday!=='1'&&!period){
   message('假期班学习权限已到期，请联系老师',true);
