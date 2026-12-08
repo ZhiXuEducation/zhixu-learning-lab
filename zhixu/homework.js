@@ -1,4 +1,41 @@
 'use strict';
+function renderWrongItems(items){
+ const details=document.createElement('details'), summary=document.createElement('summary');
+ summary.textContent='错题记录（'+items.length+'题）';
+ details.append(summary);
+ const format=value=>typeof value==='string'?value:value==null?'—':JSON.stringify(value);
+ for(const question of items){
+  const section=document.createElement('div');
+  section.className='homework-wrong-item';
+  const prompt=document.createElement('p');
+  prompt.textContent=question.prompt||question.id;
+  section.append(prompt);
+  const options=question.options;
+  const labels='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const index=value=>/^(0|[1-9][0-9]*)$/.test(String(value))?Number(value):-1;
+  if(Array.isArray(options)&&options.length>0&&options.length<=labels.length&&options.every(option=>typeof option==='string')){
+   const list=document.createElement('ul');
+   for(const [i,option] of options.entries()){
+    const li=document.createElement('li');
+    const marks=[i===index(question.answer)?'学生选择':'',i===index(question.expected)?'正确答案':''].filter(Boolean);
+    li.textContent=labels[i]+'．'+option+(marks.length?'（'+marks.join('、')+'）':'');
+    list.append(li);
+   }
+   section.append(list);
+  }else{
+   const answer=document.createElement('p');
+   answer.textContent='作答：'+format(question.answer)+' · 答案：'+format(question.expected);
+   section.append(answer);
+  }
+  if(question.skill){
+   const skill=document.createElement('small');
+   skill.textContent='考点：'+question.skill;
+   section.append(skill);
+  }
+  details.append(section);
+ }
+ return details;
+}
 const $=id=>document.getElementById(id),API='https://cogvtrcoifppwkzzhect.supabase.co';
 let options=null,records=[],isAdmin=false,working=false,publishId=null,publishKey=null;
 
@@ -99,7 +136,7 @@ function render(){
  if(isAdmin&&r.submitted_at&&options?.schedule_enabled!==false){
   const reassign=document.createElement('button');reassign.type='button';reassign.textContent='重新布置';reassign.onclick=()=>prepareReassignment(r);action.prepend(reassign);
  }
- if(r.wrong_items?.length){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='错题记录';details.append(summary);r.wrong_items.forEach(q=>{const p=document.createElement('p');p.textContent=(q.prompt||q.id)+' · 考点：'+q.skill+' · 作答：'+JSON.stringify(q.answer)+' · 答案：'+JSON.stringify(q.expected);details.append(p)});action.append(details)}
+ if(r.wrong_items?.length)action.append(renderWrongItems(r.wrong_items));
  tr.append(action);$('rows').append(tr)}
  if(!list.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=isAdmin?5:4;td.textContent='暂无符合条件的功课。';tr.append(td);$('rows').append(tr)}
 }
