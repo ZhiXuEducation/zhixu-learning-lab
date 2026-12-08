@@ -12,16 +12,26 @@ function renderWrongItems(items){
   section.append(prompt);
   const options=question.options;
   const labels='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  const index=value=>/^(0|[1-9][0-9]*)$/.test(String(value))?Number(value):-1;
   if(Array.isArray(options)&&options.length>0&&options.length<=labels.length&&options.every(option=>typeof option==='string')){
+   const selectedIndices=value=>(Array.isArray(value)?value:[value]).map(choice=>{
+    const byText=options.indexOf(choice);
+    if(byText>=0)return byText;
+    return /^(0|[1-9][0-9]*)$/.test(String(choice))?Number(choice):-1;
+   }).filter(i=>i>=0&&i<options.length);
+   const selected=selectedIndices(question.answer),expected=selectedIndices(question.expected);
    const list=document.createElement('ul');
    for(const [i,option] of options.entries()){
     const li=document.createElement('li');
-    const marks=[i===index(question.answer)?'学生选择':'',i===index(question.expected)?'正确答案':''].filter(Boolean);
+    const marks=[selected.includes(i)?'学生选择':'',expected.includes(i)?'正确答案':''].filter(Boolean);
     li.textContent=labels[i]+'．'+option+(marks.length?'（'+marks.join('、')+'）':'');
     list.append(li);
    }
    section.append(list);
+   if(!selected.length||!expected.length){
+    const answer=document.createElement('p');
+    answer.textContent=[!selected.length?'作答：'+format(question.answer):'',!expected.length?'答案：'+format(question.expected):''].filter(Boolean).join(' · ');
+    section.append(answer);
+   }
   }else{
    const answer=document.createElement('p');
    answer.textContent='作答：'+format(question.answer)+' · 答案：'+format(question.expected);
